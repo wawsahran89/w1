@@ -1,0 +1,366 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'waw.sahran89@gmail.com';
+    }
+
+    function userDocExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        userDocExists() &&
+        userDoc().active == true &&
+        userDoc().role == 'admin'
+      );
+    }
+
+    function isStaffOrAdmin() {
+      return isAdmin() || (
+        isVerifiedUser() &&
+        userDocExists() &&
+        userDoc().active == true &&
+        userDoc().role in ['admin', 'staff']
+      );
+    }
+
+    function isActiveMember() {
+      return isAdmin() || (
+        isVerifiedUser() &&
+        userDocExists() &&
+        userDoc().active == true &&
+        userDoc().role in ['admin', 'staff', 'viewer']
+      );
+    }
+
+    function isDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    // Entity validation blueprints
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'active', 'inviteId', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.role in ['admin', 'staff', 'viewer'] &&
+        data.active is bool &&
+        (!('inviteId' in data) || (data.inviteId is string && data.inviteId.size() <= 256)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserInvite(data) {
+      return data.keys().hasAll(['email', 'displayName', 'role', 'active', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['email', 'displayName', 'role', 'active', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.role in ['admin', 'staff', 'viewer'] &&
+        data.active is bool &&
+        data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEntity(data) {
+      return data.keys().hasAll(['name', 'kind', 'code', 'notes', 'active', 'createdByUid', 'createdAt']) &&
+        data.keys().hasOnly(['name', 'kind', 'code', 'notes', 'active', 'createdByUid', 'createdAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.kind in ['supplier', 'department', 'both'] &&
+        data.code is string && data.code.size() <= 40 &&
+        data.notes is string && data.notes.size() <= 400 &&
+        data.active is bool &&
+        data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidFormType(data) {
+      return data.keys().hasAll(['name', 'code', 'description', 'active', 'createdByUid', 'createdAt']) &&
+        data.keys().hasOnly(['name', 'code', 'description', 'active', 'createdByUid', 'createdAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.code is string && data.code.size() <= 40 &&
+        data.description is string && data.description.size() <= 400 &&
+        data.active is bool &&
+        data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidReceipt(data) {
+      return data.keys().hasAll(['documentNumber', 'date', 'entityId', 'entityName', 'notes', 'itemCount', 'totalQuantity', 'overlapConfirmed', 'createdByUid', 'createdByName', 'createdAt']) &&
+        data.keys().hasOnly(['documentNumber', 'date', 'entityId', 'entityName', 'notes', 'itemCount', 'totalQuantity', 'overlapConfirmed', 'createdByUid', 'createdByName', 'createdAt']) &&
+        data.documentNumber is string && data.documentNumber.size() >= 1 && data.documentNumber.size() <= 80 &&
+        isDateString(data.date) &&
+        isValidId(data.entityId) &&
+        data.entityName is string && data.entityName.size() >= 1 && data.entityName.size() <= 160 &&
+        data.notes is string && data.notes.size() <= 500 &&
+        data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 100 &&
+        data.totalQuantity is int && data.totalQuantity >= 1 && data.totalQuantity <= 100000000 &&
+        data.overlapConfirmed is bool &&
+        data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+        data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 120 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidDelivery(data) {
+      return data.keys().hasAll(['documentNumber', 'date', 'departmentId', 'departmentName', 'notes', 'itemCount', 'totalQuantity', 'overdraftConfirmed', 'createdByUid', 'createdByName', 'createdAt']) &&
+        data.keys().hasOnly(['documentNumber', 'date', 'departmentId', 'departmentName', 'notes', 'itemCount', 'totalQuantity', 'overdraftConfirmed', 'createdByUid', 'createdByName', 'createdAt']) &&
+        data.documentNumber is string && data.documentNumber.size() >= 1 && data.documentNumber.size() <= 80 &&
+        isDateString(data.date) &&
+        isValidId(data.departmentId) &&
+        data.departmentName is string && data.departmentName.size() >= 1 && data.departmentName.size() <= 160 &&
+        data.notes is string && data.notes.size() <= 500 &&
+        data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 100 &&
+        data.totalQuantity is int && data.totalQuantity >= 1 && data.totalQuantity <= 100000000 &&
+        data.overdraftConfirmed is bool &&
+        data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+        data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 120 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidMovement(data) {
+      return data.keys().hasAll([
+          'voucherId', 'voucherType', 'documentNumber', 'date',
+          'entityId', 'entityName', 'formTypeId', 'formTypeName',
+          'quantity', 'quantityManual', 'firstSerial', 'lastSerial',
+          'isNumericRange', 'rangeStart', 'rangeEnd', 'serialPrefix',
+          'warningConfirmed', 'warningNote', 'notes',
+          'createdByUid', 'createdByName', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'voucherId', 'voucherType', 'documentNumber', 'date',
+          'entityId', 'entityName', 'formTypeId', 'formTypeName',
+          'quantity', 'quantityManual', 'firstSerial', 'lastSerial',
+          'isNumericRange', 'rangeStart', 'rangeEnd', 'serialPrefix',
+          'warningConfirmed', 'warningNote', 'notes',
+          'createdByUid', 'createdByName', 'createdAt'
+        ]) &&
+        isValidId(data.voucherId) &&
+        data.voucherType in ['receipt', 'delivery'] &&
+        data.documentNumber is string && data.documentNumber.size() >= 1 && data.documentNumber.size() <= 80 &&
+        isDateString(data.date) &&
+        isValidId(data.entityId) &&
+        data.entityName is string && data.entityName.size() >= 1 && data.entityName.size() <= 160 &&
+        isValidId(data.formTypeId) &&
+        data.formTypeName is string && data.formTypeName.size() >= 1 && data.formTypeName.size() <= 160 &&
+        data.quantity is int && data.quantity >= 1 && data.quantity <= 100000000 &&
+        data.quantityManual is bool &&
+        data.firstSerial is string && data.firstSerial.size() >= 1 && data.firstSerial.size() <= 80 &&
+        data.lastSerial is string && data.lastSerial.size() >= 1 && data.lastSerial.size() <= 80 &&
+        data.isNumericRange is bool &&
+        data.rangeStart is int && data.rangeStart >= 0 &&
+        data.rangeEnd is int && data.rangeEnd >= 0 &&
+        data.serialPrefix is string && data.serialPrefix.size() <= 60 &&
+        data.warningConfirmed is bool &&
+        data.warningNote is string && data.warningNote.size() <= 300 &&
+        data.notes is string && data.notes.size() <= 400 &&
+        data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+        data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 120 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAppSettings(data) {
+      return data.keys().hasAll(['orgName', 'primaryColor', 'themeMode', 'fontFamily', 'fontSizePx', 'updatedByUid', 'updatedAt']) &&
+        data.keys().hasOnly(['orgName', 'primaryColor', 'themeMode', 'fontFamily', 'fontSizePx', 'updatedByUid', 'updatedAt']) &&
+        data.orgName is string && data.orgName.size() >= 1 && data.orgName.size() <= 120 &&
+        data.primaryColor is string && data.primaryColor.size() == 7 && data.primaryColor.matches('^#[0-9a-fA-F]{6}$') &&
+        data.themeMode in ['light', 'dark'] &&
+        data.fontFamily in ['IBM Plex Sans Arabic', 'Cairo', 'Tajawal', 'Noto Sans Arabic', 'Amiri'] &&
+        data.fontSizePx is int && data.fontSizePx >= 12 && data.fontSizePx <= 22 &&
+        data.updatedByUid is string && data.updatedByUid.size() >= 1 && data.updatedByUid.size() <= 128 &&
+        data.updatedAt is timestamp;
+    }
+
+    // Users collection (PII isolated: get by owner or admin, list by admin only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUser(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().active == true && (
+          (isBootstrappedAdmin() && incoming().role == 'admin') ||
+          (incoming().role == 'viewer' && (!('inviteId' in incoming()) || incoming().inviteId == '')) ||
+          ('inviteId' in incoming() &&
+            incoming().inviteId is string &&
+            isValidId(incoming().inviteId) &&
+            exists(/databases/$(database)/documents/userInvites/$(incoming().inviteId)) &&
+            get(/databases/$(database)/documents/userInvites/$(incoming().inviteId)).data.email == request.auth.token.email &&
+            get(/databases/$(database)/documents/userInvites/$(incoming().inviteId)).data.active == true &&
+            incoming().role == get(/databases/$(database)/documents/userInvites/$(incoming().inviteId)).data.role
+          )
+        );
+      allow update: if isValidId(userId) &&
+        isValidUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'active', 'updatedAt'])) ||
+          (isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().active == existing().active &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
+    }
+
+    // Pre-authorized role assignments (keyed by hex-encoded lowercase email)
+    match /userInvites/{inviteId} {
+      allow get: if isValidId(inviteId) && (isAdmin() || (isVerifiedUser() && resource.data.email == request.auth.token.email));
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.email == request.auth.token.email);
+      allow create: if isValidId(inviteId) &&
+        isAdmin() &&
+        isValidUserInvite(incoming()) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(inviteId) &&
+        isAdmin() &&
+        isValidUserInvite(incoming()) &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'active', 'updatedAt']);
+      allow delete: if isValidId(inviteId) && isAdmin();
+    }
+
+    // Delivering entities & receiving departments
+    match /entities/{entityId} {
+      allow get: if isValidId(entityId) && isActiveMember();
+      allow list: if isActiveMember();
+      allow create: if isValidId(entityId) &&
+        isAdmin() &&
+        isValidEntity(incoming()) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(entityId) &&
+        isAdmin() &&
+        isValidEntity(incoming()) &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'kind', 'code', 'notes', 'active']);
+      allow delete: if isValidId(entityId) && isAdmin();
+    }
+
+    // Printed numbered document types
+    match /formTypes/{formTypeId} {
+      allow get: if isValidId(formTypeId) && isActiveMember();
+      allow list: if isActiveMember();
+      allow create: if isValidId(formTypeId) &&
+        isAdmin() &&
+        isValidFormType(incoming()) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(formTypeId) &&
+        isAdmin() &&
+        isValidFormType(incoming()) &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'code', 'description', 'active']);
+      allow delete: if isValidId(formTypeId) && isAdmin();
+    }
+
+    // Receiving vouchers
+    match /receipts/{receiptId} {
+      allow get: if isValidId(receiptId) && isActiveMember();
+      allow list: if isActiveMember();
+      allow create: if isValidId(receiptId) &&
+        isStaffOrAdmin() &&
+        isValidReceipt(incoming()) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/entities/$(incoming().entityId));
+      allow update: if false;
+      allow delete: if isValidId(receiptId) && isAdmin();
+    }
+
+    // Delivery vouchers
+    match /deliveries/{deliveryId} {
+      allow get: if isValidId(deliveryId) && isActiveMember();
+      allow list: if isActiveMember();
+      allow create: if isValidId(deliveryId) &&
+        isStaffOrAdmin() &&
+        isValidDelivery(incoming()) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/entities/$(incoming().departmentId));
+      allow update: if false;
+      allow delete: if isValidId(deliveryId) && isAdmin();
+    }
+
+    // Movement ledger lines
+    match /movements/{movementId} {
+      allow get: if isValidId(movementId) && isActiveMember();
+      allow list: if isActiveMember();
+      allow create: if isValidId(movementId) &&
+        isStaffOrAdmin() &&
+        isValidMovement(incoming()) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/entities/$(incoming().entityId)) &&
+        exists(/databases/$(database)/documents/formTypes/$(incoming().formTypeId)) &&
+        (
+          (incoming().voucherType == 'receipt' && existsAfter(/databases/$(database)/documents/receipts/$(incoming().voucherId))) ||
+          (incoming().voucherType == 'delivery' && existsAfter(/databases/$(database)/documents/deliveries/$(incoming().voucherId)))
+        );
+      allow update: if false;
+      allow delete: if isValidId(movementId) && isAdmin();
+    }
+
+    // Appearance & organization settings
+    match /appSettings/{settingId} {
+      allow get: if isValidId(settingId) && isVerifiedUser();
+      allow list: if isAdmin();
+      allow create, update: if isValidId(settingId) &&
+        settingId == 'appearance' &&
+        isAdmin() &&
+        isValidAppSettings(incoming()) &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}

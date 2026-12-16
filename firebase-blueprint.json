@@ -1,0 +1,228 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authenticated user profile and assigned RBAC role.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin", "staff", "viewer"] },
+        "active": { "type": "boolean" },
+        "inviteId": { "type": "string", "maxLength": 256 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "active", "createdAt", "updatedAt"]
+    },
+    "UserInvite": {
+      "title": "UserInvite",
+      "description": "Pre-authorized user role assignment keyed by hex-encoded email.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin", "staff", "viewer"] },
+        "active": { "type": "boolean" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "displayName", "role", "active", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "Entity": {
+      "title": "Entity",
+      "description": "Delivering entity or receiving department.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "kind": { "type": "string", "enum": ["supplier", "department", "both"] },
+        "code": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "active": { "type": "boolean" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "kind", "code", "notes", "active", "createdByUid", "createdAt"]
+    },
+    "FormType": {
+      "title": "FormType",
+      "description": "Printed numbered document type definition.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "code": { "type": "string", "maxLength": 40 },
+        "description": { "type": "string", "maxLength": 400 },
+        "active": { "type": "boolean" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "code", "description", "active", "createdByUid", "createdAt"]
+    },
+    "Receipt": {
+      "title": "Receipt",
+      "description": "Receiving voucher header document.",
+      "type": "object",
+      "properties": {
+        "documentNumber": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "minLength": 10, "maxLength": 10 },
+        "entityId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "entityName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "itemCount": { "type": "integer" },
+        "totalQuantity": { "type": "integer" },
+        "overlapConfirmed": { "type": "boolean" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdByName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "documentNumber",
+        "date",
+        "entityId",
+        "entityName",
+        "notes",
+        "itemCount",
+        "totalQuantity",
+        "overlapConfirmed",
+        "createdByUid",
+        "createdByName",
+        "createdAt"
+      ]
+    },
+    "Delivery": {
+      "title": "Delivery",
+      "description": "Delivery/issuing voucher header document.",
+      "type": "object",
+      "properties": {
+        "documentNumber": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "minLength": 10, "maxLength": 10 },
+        "departmentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "departmentName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "itemCount": { "type": "integer" },
+        "totalQuantity": { "type": "integer" },
+        "overdraftConfirmed": { "type": "boolean" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdByName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "documentNumber",
+        "date",
+        "departmentId",
+        "departmentName",
+        "notes",
+        "itemCount",
+        "totalQuantity",
+        "overdraftConfirmed",
+        "createdByUid",
+        "createdByName",
+        "createdAt"
+      ]
+    },
+    "Movement": {
+      "title": "Movement",
+      "description": "Individual numbered printed form movement line item linked to a receipt or delivery voucher.",
+      "type": "object",
+      "properties": {
+        "voucherId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "voucherType": { "type": "string", "enum": ["receipt", "delivery"] },
+        "documentNumber": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "minLength": 10, "maxLength": 10 },
+        "entityId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "entityName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "formTypeId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "formTypeName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "quantity": { "type": "integer" },
+        "quantityManual": { "type": "boolean" },
+        "firstSerial": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "lastSerial": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "isNumericRange": { "type": "boolean" },
+        "rangeStart": { "type": "integer" },
+        "rangeEnd": { "type": "integer" },
+        "serialPrefix": { "type": "string", "maxLength": 60 },
+        "warningConfirmed": { "type": "boolean" },
+        "warningNote": { "type": "string", "maxLength": 300 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdByName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "voucherId",
+        "voucherType",
+        "documentNumber",
+        "date",
+        "entityId",
+        "entityName",
+        "formTypeId",
+        "formTypeName",
+        "quantity",
+        "quantityManual",
+        "firstSerial",
+        "lastSerial",
+        "isNumericRange",
+        "rangeStart",
+        "rangeEnd",
+        "serialPrefix",
+        "warningConfirmed",
+        "warningNote",
+        "notes",
+        "createdByUid",
+        "createdByName",
+        "createdAt"
+      ]
+    },
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Global application appearance and organization settings.",
+      "type": "object",
+      "properties": {
+        "orgName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "primaryColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "minLength": 7, "maxLength": 7 },
+        "themeMode": { "type": "string", "enum": ["light", "dark"] },
+        "fontFamily": { "type": "string", "enum": ["IBM Plex Sans Arabic", "Cairo", "Tajawal", "Noto Sans Arabic", "Amiri"] },
+        "fontSizePx": { "type": "integer" },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgName", "primaryColor", "themeMode", "fontFamily", "fontSizePx", "updatedByUid", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profiles and RBAC roles."
+    },
+    "/userInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/UserInvite" },
+      "description": "Pre-assigned user roles keyed by hex-encoded lowercase email."
+    },
+    "/entities/{entityId}": {
+      "schema": { "$ref": "#/entities/Entity" },
+      "description": "Delivering entities and receiving departments."
+    },
+    "/formTypes/{formTypeId}": {
+      "schema": { "$ref": "#/entities/FormType" },
+      "description": "Printed numbered document types."
+    },
+    "/receipts/{receiptId}": {
+      "schema": { "$ref": "#/entities/Receipt" },
+      "description": "Receiving vouchers."
+    },
+    "/deliveries/{deliveryId}": {
+      "schema": { "$ref": "#/entities/Delivery" },
+      "description": "Delivery/issuing vouchers."
+    },
+    "/movements/{movementId}": {
+      "schema": { "$ref": "#/entities/Movement" },
+      "description": "Ledger of all receipt and delivery line items."
+    },
+    "/appSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/AppSettings" },
+      "description": "Application appearance and typography preferences."
+    }
+  }
+}
